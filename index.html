@@ -57,7 +57,7 @@ input,select{font:inherit;padding:6px 8px;min-height:40px;border:2px solid var(-
 .bk .ds{font-size:12px;color:var(--mu)}
 .bk .ex{font-style:italic;color:var(--mu);font-size:12.5px}
 .bk .in1{padding-left:28px}.bk .in2{padding-left:52px}
-table.cols{min-width:860px;font-size:12.5px}.cols th{white-space:normal;line-height:1.25}.cols td,.cols th{padding:3px 4px}.cols td.s{width:2em}table.tac{min-width:780px;table-layout:fixed}table.sub3{min-width:760px}
+table.cols{min-width:860px;font-size:12.5px}.cols th{white-space:normal;line-height:1.25}.cols td,.cols th{padding:3px 4px}.cols td.s{width:2em}table.tac{min-width:780px;table-layout:fixed}table.sub3{min-width:760px}.dsc{color:#000}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dsc{color:inherit}}
 .glh{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:2px 0 6px}
 .glh b{font-size:16px;color:var(--head)}.glh .ano{justify-self:end}
 .ano{border:2px solid var(--head);border-radius:999px;padding:0 10px;font-size:13px;white-space:nowrap}
@@ -189,6 +189,19 @@ const rmBtn=e=>`<div class="acts"><button type="button" class="g ed" data-a="ed"
 const nw=e=>e.id==lastNew?' class="nw" data-new="1"':'';
 /* ชื่อบัญชีฝั่งตรงข้าม ใช้เป็นช่อง "รายการ" ในบัญชีแยกประเภท */
 const contra=(e,x)=>{const o=[...new Set(e.l.filter(y=>x.dr?y.cr:y.dr).map(y=>A[y.a]))];return o.length?o.join(', '):e.t};
+/* แยกส่วนลดรับ (403) / ส่วนลดจ่าย (504) ออกเป็นบรรทัดของตัวเองในบัญชีแยกประเภท */
+const DISC=[403,504];
+function pieces(e,x){const amt=x.dr||x.cr,opp=x.dr?'cr':'dr';
+ if(![103,201,202].includes(x.a))return[{n:contra(e,x),v:amt,dc:0}];
+ const dl=e.l.filter(y=>DISC.includes(y.a)&&y[opp]>0);
+ if(!dl.length)return[{n:contra(e,x),v:amt,dc:0}];
+ const out=[],oth=[...new Set(e.l.filter(y=>y[opp]>0&&!DISC.includes(y.a)).map(y=>A[y.a]))];
+ let ds=0;dl.forEach(y=>ds+=y[opp]);
+ const rest=Math.round((amt-ds)*100)/100;
+ if(rest>.004)out.push({n:oth.length?oth.join(', '):e.t,v:rest,dc:0});
+ dl.forEach(y=>out.push({n:A[y.a],v:y[opp],dc:1}));
+ return out}
+const dn=r=>r.dc?`<b class="dsc">${esc(r.n)}</b>`:esc(r.n);
 
 /* ตรวจยอดเงินสด/เงินฝากไม่ติดลบ และไม่รับ/จ่ายชำระเกินยอดค้างรายตัว */
 function check(L){const b={101:0,102:0},ar={},ap={};let o2=0;
@@ -268,18 +281,18 @@ function jview(j){const L=E.filter(e=>e.j===j).sort(by),d=J[j][2],S=subs(),ed=ed
  <p class="ds" style="margin:6px 0 0;color:var(--mu);font-size:12.5px">${L.length} รายการ · ระบบผ่านทุกบรรทัดไปบัญชีแยกประเภททั่วไปและบัญชีย่อยทันทีที่บันทึก ช่องหน้าบัญชีในบัญชีแยกประเภทจะเขียน ${pg(j)}</p></div>${form}`}
 
 /* บัญชีแยกประเภททั่วไป แบบตัว T */
-function tacct(a,rows){const D=rows.filter(r=>r.x.dr),C=rows.filter(r=>r.x.cr),n=Math.max(D.length,C.length,1);
- const side=(r,i,m)=>r?`<td class="c${m}">${i?'':'ธ.ค.'}</td><td class="c">${r.e.d}</td><td>${esc(contra(r.e,r.x))}</td><td class="c">${pg(r.e.j)}</td>${mc(r.x.dr||r.x.cr)}`:`<td class="${m.trim()}"></td><td></td><td></td><td></td>${mc(0)}`;
+function tacct(a,rows){const it=rows.flatMap(r=>pieces(r.e,r.x).map(p=>({e:r.e,s:r.x.dr?'dr':'cr',n:p.n,v:p.v,dc:p.dc}))),D=it.filter(r=>r.s=='dr'),C=it.filter(r=>r.s=='cr'),n=Math.max(D.length,C.length,1);
+ const side=(r,i,m)=>r?`<td class="c${m}">${i?'':'ธ.ค.'}</td><td class="c">${r.e.d}</td><td>${dn(r)}</td><td class="c">${pg(r.e.j)}</td>${mc(r.v)}`:`<td class="${m.trim()}"></td><td></td><td></td><td></td>${mc(0)}`;
  let h=`<div class="glh"><span></span><b>บัญชี${A[a]}${a==103||a==201?' (บัญชีคุม)':''}</b><span class="ano">เลขที่ ${a}</span></div><div class="ov"><table class="bk tac"><caption class="sr">บัญชี${A[a]} เลขที่ ${a}: ครึ่งซ้ายเป็นด้านเดบิต ครึ่งขวาเป็นด้านเครดิต</caption>
  <colgroup><col style="width:5%"><col style="width:4.5%"><col style="width:20%"><col style="width:7%"><col style="width:9.5%"><col style="width:4%"><col style="width:5%"><col style="width:4.5%"><col style="width:20%"><col style="width:7%"><col style="width:9.5%"><col style="width:4%"></colgroup>
  <tr><th colspan="2">พ.ศ. 2569</th><th rowspan="2">รายการ</th><th rowspan="2">หน้าบัญชี</th><th colspan="2">เดบิต</th><th colspan="2" class="mid">พ.ศ. 2569</th><th rowspan="2">รายการ</th><th rowspan="2">หน้าบัญชี</th><th colspan="2">เครดิต</th></tr>
  <tr><th>เดือน</th><th>วันที่</th>${bt}<th class="mid">เดือน</th><th>วันที่</th>${bt}</tr>`;
  for(let i=0;i<n;i++)h+=`<tr>${side(D[i],i,'')}${side(C[i],i,' mid')}</tr>`;
- const sd=D.reduce((s,r)=>s+r.x.dr,0),sc2=C.reduce((s,r)=>s+r.x.cr,0),b=sd-sc2;
+ const sd=D.reduce((s,r)=>s+r.v,0),sc2=C.reduce((s,r)=>s+r.v,0),b=sd-sc2;
  h+=`<tr class="sum"><td colspan="4"></td>${mc(sd)}<td colspan="4" class="mid"></td>${mc(sc2)}</tr></table></div>`;
  return h+`<div class="bal">ยอดคงเหลือ <b>${f(Math.abs(b))}</b> ${Math.abs(b)<.005?'(ยอดเป็นศูนย์)':b>0?'(ด้านเดบิต)':'(ด้านเครดิต)'}</div>`}
-function ledger(){const m=posted();const ks=Object.keys(A).filter(a=>m[a]);
- return ks.length?`<div class="card"><h2>บัญชีแยกประเภททั่วไป</h2><p style="margin:0;color:var(--mu)">แบบตัว T ด้านซ้ายเดบิต ด้านขวาเครดิต · ช่องรายการเขียนชื่อบัญชีที่อยู่ด้านตรงข้าม · ช่องหน้าบัญชีบอกว่ามาจากสมุดเล่มไหน</p></div>`+ks.map(a=>`<div class="card">${hint}${tacct(a,m[a])}</div>`).join(''):'<div class="card empty"><p>ยังไม่มีรายการค้า</p><button type="button" data-a="load">โหลดตัวอย่าง 22 รายการ</button></div>'}
+function ledger(){const m=posted();const ks=Object.keys(A).filter(a=>m[a]||a==403);
+ return E.length?`<div class="card"><h2>บัญชีแยกประเภททั่วไป</h2><p style="margin:0;color:var(--mu)">แบบตัว T ด้านซ้ายเดบิต ด้านขวาเครดิต · ช่องรายการเขียนชื่อบัญชีที่อยู่ด้านตรงข้าม · ช่องหน้าบัญชีบอกว่ามาจากสมุดเล่มไหน</p></div>`+ks.map(a=>`<div class="card">${hint}${tacct(a,m[a]||[])}</div>`).join(''):'<div class="card empty"><p>ยังไม่มีรายการค้า</p><button type="button" data-a="load">โหลดตัวอย่าง 22 รายการ</button></div>'}
 
 /* บัญชีแยกประเภทย่อย แบบ 3 ช่อง */
 function sub(){const m=posted(),S=subs();let h='';
@@ -287,8 +300,8 @@ function sub(){const m=posted(),S=subs();let h='';
   h+=`<div class="card"><h2>บัญชีแยกประเภทย่อย${nm} (บัญชีคุม ${a})</h2>${S[a].length?hint:'<p style="color:var(--mu)">ยังไม่มีข้อมูล</p>'}`;
   S[a].forEach(p=>{let b=0;const code=sc(S,a,p),R=(m[a]||[]).filter(r=>r.x.p===p);
    h+=`<div class="glh" style="margin-top:10px"><span></span><b>${esc(p)}</b><span class="ano">รหัส ${code}</span></div><div class="ov"><table class="bk sub3"><tr><th colspan="2">พ.ศ. 2569</th><th rowspan="2">รายการ</th><th rowspan="2">หน้าบัญชี</th><th colspan="2">เดบิต</th><th colspan="2">เครดิต</th><th colspan="2">ยอดคงเหลือ</th></tr><tr><th>เดือน</th><th>วันที่</th>${bt}${bt}${bt}</tr>`;
-   R.forEach(({e,x},i)=>{b+=x.dr-x.cr;const v=a==103?b:-b;
-    h+=`<tr><td class="c">${i?'':'ธ.ค.'}</td><td class="c">${e.d}</td><td>${esc(contra(e,x))}</td><td class="c">${pg(e.j)}</td>${mc(x.dr)}${mc(x.cr)}${Math.abs(v)<.005?'<td class="n">-</td><td class="s">-</td>':mc(v)}</tr>`});
+   let k=0;R.forEach(({e,x})=>{pieces(e,x).forEach(pc=>{b+=x.dr?pc.v:-pc.v;const v=a==103?b:-b;
+    h+=`<tr><td class="c">${k++?'':'ธ.ค.'}</td><td class="c">${e.d}</td><td>${dn(pc)}</td><td class="c">${pg(e.j)}</td>${mc(x.dr?pc.v:0)}${mc(x.cr?pc.v:0)}${Math.abs(v)<.005?'<td class="n">-</td><td class="s">-</td>':mc(v)}</tr>`})});
    h+='</table></div>';tot+=b;sum+=`<tr><td>${code}</td><td>${esc(p)}</td><td class="n">${f(a==103?b:-b)}</td></tr>`});
   const c=balOf(m,a),ok=Math.abs(c-tot)<.005,cv=a==103?c:-c,tv=a==103?tot:-tot;
   if(S[a].length)h+=`<h3 style="margin-top:12px">สรุปยอดบัญชีย่อย${nm}</h3><div class="ov"><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอดคงเหลือ</th></tr>${sum}<tr class="tot"><td></td><td>รวม</td><td class="n">${f(tv)}</td></tr></table></div><div class="msg ${ok?'ok':'err'}">ผลรวมบัญชีย่อย ${f(tv)} | บัญชีคุม ${a} ${f(cv)} → ${ok?'✓ ตรงกัน':'⚠ ไม่ตรงกัน'}</div>`;
